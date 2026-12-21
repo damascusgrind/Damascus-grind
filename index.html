@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Damascus Grind | Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background-color: #090d16; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: #111827; border: 1px solid #1f2937; }
+    .tab-active { background: #10b981; color: #052e16; font-weight: 700; }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+  <header class="sticky top-0 z-30 bg-[#090d16]/95 border-b border-slate-800 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-slate-950">DG</div>
+        <div>
+          <h1 class="font-bold text-base text-white">DAMASCUS GRIND</h1>
+          <p class="text-[11px] text-emerald-400" id="syncStatus">Local Mode (Connect Keys in Settings)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs bg-slate-800 px-2.5 py-1 rounded-full">Goal: <strong class="text-emerald-400">$1,000/mo</strong></span>
+        <button onclick="switchTab('settings')" class="text-xs bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">Keys &amp; Profile</button>
+      </div>
+    </div>
+    <nav class="max-w-5xl mx-auto flex gap-1.5 overflow-x-auto pt-3 pb-1">
+      <button onclick="switchTab('command')" id="nav-command" class="tab-btn tab-active px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">Command Center</button>
+      <button onclick="switchTab('research')" id="nav-research" class="tab-btn bg-slate-800 text-slate-300 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">Research Desk</button>
+      <button onclick="switchTab('routes')" id="nav-routes" class="tab-btn bg-slate-800 text-slate-300 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">Store Routes</button>
+      <button onclick="switchTab('dscout')" id="nav-dscout" class="tab-btn bg-slate-800 text-slate-300 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">Dscout Studio</button>
+      <button onclick="switchTab('aitrain')" id="nav-aitrain" class="tab-btn bg-slate-800 text-slate-300 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">AI Training</button>
+    </nav>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+    <section id="tab-command" class="tab-view space-y-5">
+      <div class="glass rounded-2xl p-4">
+        <div class="flex justify-between items-end mb-2">
+          <div>
+            <p class="text-xs text-slate-400">MONTHLY REVENUE PROGRESS</p>
+            <h2 class="text-2xl font-extrabold text-white"><span id="totalEarned">$0.00</span> <span class="text-sm font-normal text-slate-400">/ $1,000</span></h2>
+          </div>
+          <span id="goalPercent" class="text-sm font-bold text-emerald-400">0%</span>
+        </div>
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+          <div id="goalBar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-800 text-xs">
+          <div><p class="text-slate-400">Take-Home (75%)</p><p class="text-base font-bold text-emerald-400" id="netTakeHome">$0.00</p></div>
+          <div><p class="text-slate-400">Tax Reserve (25%)</p><p class="text-base font-bold text-amber-400" id="taxReserve">$0.00</p></div>
+          <div><p class="text-slate-400">Pending Cash</p><p class="text-base font-bold text-sky-400" id="pendingCash">$0.00</p></div>
+          <div><p class="text-slate-400">Blended Rate</p><p class="text-base font-bold text-purple-400" id="blendedRate">$0.00/hr</p></div>
+        </div>
+      </div>
+      <div id="taxAlerts" class="hidden glass border-amber-500/40 bg-amber-950/20 rounded-xl p-3 text-xs text-amber-200"></div>
+      <div class="glass rounded-2xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-bold text-sm">Work &amp; Payout Pipeline</h3>
+          <button onclick="switchTab('research')" class="text-xs bg-emerald-500 text-slate-950 font-bold px-3 py-1.5 rounded-lg">+ Log / Triage</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr><th class="pb-2">Stream</th><th class="pb-2">Title</th><th class="pb-2">Payout</th><th class="pb-2">$/Hr</th><th class="pb-2">Status</th><th class="pb-2"></th></tr>
+            </thead>
+            <tbody id="ledgerBody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-research" class="tab-view hidden space-y-5">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-sm">AI Study Triage &amp; Duplicate Filter</h3>
+        <textarea id="triageInput" rows="3" placeholder="Paste study title, payout, and time required..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-white"></textarea>
+        <button onclick="runAiTriage()" class="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">Analyze Study &amp; Check Duplicates</button>
+        <div id="triageOutput" class="hidden bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs whitespace-pre-line"></div>
+      </div>
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-sm">Log Study / Session</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <select id="logStream" class="bg-slate-900 border border-slate-700 rounded-lg p-2"><option>User Interviews</option><option>Respondent</option><option>Dscout</option><option>Field Agent</option><option>AI Training</option></select>
+          <select id="logStatus" class="bg-slate-900 border border-slate-700 rounded-lg p-2"><option>Applied</option><option>Accepted</option><option>Completed</option><option>Paid</option></select>
+        </div>
+        <input id="logTitle" type="text" placeholder="Study Title" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs" />
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <input id="logPayout" type="number" placeholder="Payout ($)" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+          <input id="logMins" type="number" placeholder="Mins (60)" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+          <input id="logSchedule" type="text" placeholder="Day/Time" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+        </div>
+        <button onclick="addWorkItem()" class="w-full bg-sky-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">Save to Pipeline</button>
+      </div>
+    </section>
+
+    <section id="tab-routes" class="tab-view hidden glass rounded-2xl p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm">Baltimore Store Route Hub</h3>
+        <button onclick="openGoogleMapsRoute()" class="bg-emerald-500 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs">Launch Google Maps Loop</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <input id="stopStore" type="text" placeholder="Store Name" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+        <input id="stopAddress" type="text" placeholder="Address, Baltimore MD" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+        <input id="stopPay" type="number" placeholder="Pay ($)" class="bg-slate-900 border border-slate-700 rounded-lg p-2" />
+      </div>
+      <button onclick="addRouteStop()" class="w-full bg-sky-500 text-slate-950 font-bold py-2 rounded-lg text-xs">+ Add Store Stop</button>
+      <div id="routeList" class="space-y-2 text-xs text-slate-300"></div>
+    </section>
+
+    <section id="tab-dscout" class="tab-view hidden glass rounded-2xl p-4 space-y-3">
+      <h3 class="font-bold text-sm">60-Second Selfie-Video Pitch Coach</h3>
+      <textarea id="dscoutPrompt" rows="3" placeholder="Paste Dscout video prompt here..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs"></textarea>
+      <button onclick="generateDscoutBullets()" class="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-xs">Generate 3 Talking Points</button>
+      <div id="dscoutOutput" class="hidden bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs whitespace-pre-line"></div>
+    </section>
+
+    <section id="tab-aitrain" class="tab-view hidden glass rounded-2xl p-5 text-center space-y-4">
+      <p class="text-xs text-slate-400 uppercase">AI Training Shift Timer (DataAnnotation / Outlier)</p>
+      <div id="timerDisplay" class="text-4xl font-mono font-black text-white">00:00:00</div>
+      <div class="flex justify-center items-center gap-2 text-xs">
+        <span>Rate ($/hr):</span>
+        <input id="hourlyRateInput" type="number" value="20" class="w-16 bg-slate-900 border border-slate-700 rounded p-1.5 text-center" />
+        <span>Earned: <strong id="liveEarned" class="text-emerald-400">$0.00</strong></span>
+      </div>
+      <div class="flex justify-center gap-2 text-xs">
+        <button onclick="startTimer()" class="bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-lg">Start</button>
+        <button onclick="pauseTimer()" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-lg">Pause</button>
+        <button onclick="logTimerSession()" class="bg-sky-500 text-slate-950 font-bold px-4 py-2 rounded-lg">Save Shift</button>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab-view hidden space-y-5">
+      <div class="glass rounded-2xl p-4 space-y-3 text-xs">
+        <h3 class="font-bold text-sm">Connect Your Free API Keys</h3>
+        <input id="cfgGemini" type="password" placeholder="Google AI Studio (Gemini) API Key" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <input id="cfgSupaUrl" type="text" placeholder="Supabase Project URL (https://...supabase.co)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <input id="cfgSupaKey" type="password" placeholder="Supabase Publishable Key (sb_publishable_...)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <button onclick="saveKeys()" class="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl">Save &amp; Connect Cloud Sync</button>
+      </div>
+      <div class="glass rounded-2xl p-4 space-y-3 text-xs">
+        <h3 class="font-bold text-sm">Master Profile Fact Sheet</h3>
+        <input id="profDevices" type="text" placeholder="Devices (e.g. Google Pixel 11 Pro, Windows Laptop)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <input id="profLocation" type="text" value="Baltimore, MD" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <input id="profApps" type="text" placeholder="Banking / Finance / Crypto Apps Used" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <input id="profWork" type="text" placeholder="Work / Driving / Daily Habits" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5" />
+        <button onclick="saveProfile()" class="w-full bg-sky-500 text-slate-950 font-bold py-2.5 rounded-xl">Save Profile Fact Sheet</button>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
